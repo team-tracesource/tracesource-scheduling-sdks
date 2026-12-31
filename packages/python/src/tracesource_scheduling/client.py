@@ -398,6 +398,26 @@ class SchedulingLabApi:
                 raise TimeoutError(f"Timed out waiting for experiment {experiment_id} (last status: {exp.get('status')}).")
             time.sleep(interval_seconds)
 
+    def translate_what_if(self, workspace_id: str, payload: Mapping[str, Any]) -> dict[str, Any]:
+        return self._http.request(
+            "POST",
+            f"/api/v1/workspaces/{_q(workspace_id)}/scheduling/experiments/translate-what-if",
+            body=dict(payload),
+        )
+
+    def promote_scenario(
+        self,
+        workspace_id: str,
+        experiment_id: str,
+        scenario_id: str,
+        payload: Mapping[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        return self._http.request(
+            "POST",
+            f"/api/v1/workspaces/{_q(workspace_id)}/scheduling/experiments/{_q(experiment_id)}/scenarios/{_q(scenario_id)}/promote",
+            body=dict(payload or {}),
+        )
+
 
 def _q(value: str) -> str:
     return urllib.parse.quote(value, safe="")

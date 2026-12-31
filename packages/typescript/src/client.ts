@@ -16,12 +16,16 @@ import type {
   ImportDatasetInput,
   OffsetPage,
   PollOptions,
+  PromoteScenarioInput,
+  PromoteScenarioResult,
   ReplanInput,
   RequestDecisionInput,
   RequestOptions,
   Roster,
   RosterInput,
   StartExperimentInput,
+  TranslateWhatIfInput,
+  TranslateWhatIfResult,
   Webhook,
 } from "./types.js";
 
@@ -366,5 +370,33 @@ export class SchedulingLabApi {
       }
       await sleep(intervalMs);
     }
+  }
+
+  translateWhatIf(
+    workspaceId: string,
+    input: TranslateWhatIfInput,
+    options?: RequestOptions,
+  ): Promise<TranslateWhatIfResult> {
+    return this.http.request({
+      method: "POST",
+      path: `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/scheduling/experiments/translate-what-if`,
+      body: input,
+      options,
+    });
+  }
+
+  promoteScenario(
+    workspaceId: string,
+    experimentId: string,
+    scenarioId: string,
+    input?: PromoteScenarioInput,
+    options?: RequestOptions,
+  ): Promise<PromoteScenarioResult> {
+    return this.http.request({
+      method: "POST",
+      path: `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/scheduling/experiments/${encodeURIComponent(experimentId)}/scenarios/${encodeURIComponent(scenarioId)}/promote`,
+      body: input ?? {},
+      options,
+    });
   }
 }

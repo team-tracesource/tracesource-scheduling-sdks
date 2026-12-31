@@ -224,6 +224,7 @@ export interface WorkingTimeRules {
   minRestHours: number;
   maxConsecutiveDays: number;
   maxConsecutiveNights: number;
+  maxConsecutiveWeekends?: number;
   fullTimeHoursPerWeek: number;
   nightWindowStart: string;
   nightWindowEnd: string;
@@ -300,12 +301,65 @@ export interface DatasetImportResult {
   dataset?: DatasetSummary | null;
 }
 
+export interface AbsenceOverlay {
+  employeeId: string;
+  startsAt: string;
+  endsAt: string;
+}
+
+export interface ContractBandAverage {
+  band: string;
+  headcount: number;
+  targetWeeklyHours: number;
+  avgScheduledWeeklyHours: number;
+}
+
+export interface DailyCoverageSummary {
+  date: string;
+  dayOfWeek: string;
+  filledHeads: number;
+  openHeads: number;
+}
+
+export interface TranslateWhatIfInput {
+  prompt: string;
+  windowStartsAt?: string;
+  sampleEmployeeIds?: string[];
+  defaultRoleId?: string;
+  defaultSiteId?: string;
+  baseRules?: Partial<WorkingTimeRules>;
+}
+
+export interface TranslateWhatIfResult {
+  supported: boolean;
+  plainEnglishSummary?: string | null;
+  scenario?: ExperimentScenarioInput | null;
+  unsupportedReason?: string | null;
+}
+
+export interface PromoteScenarioInput {
+  appId?: string;
+  startsAt?: string;
+  endsAt?: string;
+  siteId?: string;
+}
+
+export interface PromoteScenarioResult {
+  runId: string;
+  status: string;
+  appId: string;
+  scenarioId: string;
+  scenarioLabel: string;
+  stressTestNote?: string | null;
+}
+
 export interface ExperimentScenarioInput {
   id: string;
   label: string;
   tradeOffProfile?: TradeOffProfile;
   portfolioSeeds?: number;
   excludeEmployeeIds?: string[];
+  extraAbsences?: AbsenceOverlay[];
   demandMultiplier?: number;
   workingTimeRulesOverride?: Partial<WorkingTimeRules>;
   resilienceShockCount?: number;
@@ -345,6 +399,9 @@ export interface ExperimentScenarioResult {
   weekendUnfairnessPenalty: number;
   nightUnfairnessPenalty: number;
   contractDeviationPenalty: number;
+  hoursOffContractAvg?: number;
+  contractBandAverages?: ContractBandAverage[];
+  dailyCoverage?: DailyCoverageSummary[];
   labourCostPenalty: number;
   churnCount: number;
   paretoOptimal: boolean;
