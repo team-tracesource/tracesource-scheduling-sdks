@@ -5,12 +5,12 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "tracesource-scheduling"
 version = "1.0.0rc1"
-description = "Official Python SDK for the TraceSource Scheduling Platform, What-If Experiments Lab, and Developer API"
+description = "Official Python SDK for TraceSource Universal Scheduling (Rosters, Jobs/Maintenance, Machines/Job-Shop), Setup Suggester, What-If Lab, and Developer API"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
-keywords = ["tracesource", "scheduling", "rostering", "workforce", "optimization", "timefold"]
-dependencies = []
+keywords = ["tracesource", "scheduling", "universal-scheduling", "rostering", "work-orders", "maintenance", "job-shop", "machines", "workforce", "optimization", "timefold", "mcp"]
+dependencies = ["pydantic>=2.0"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0"]

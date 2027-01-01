@@ -5,8 +5,22 @@ import urllib.parse
 from pathlib import Path
 from typing import Any, Iterable, Mapping
 
-from .csv_helpers import dataframe_to_csv, load_csv_file, records_to_csv
+from .csv_helpers import dataframe_to_csv, jobs_from_csv, load_csv_file, machines_from_csv, records_to_csv
 from .http import HttpTransport
+from .models import (
+    JobExperimentInput,
+    JobExperimentResult,
+    JobPlanInput,
+    JobPlanResult,
+    MachineCheckResult,
+    MachineExperimentInput,
+    MachineExperimentResult,
+    MachinePlanInput,
+    MachinePlanResult,
+    SuggestSetupInput,
+    SuggestSetupResult,
+    TraceSourceModel,
+)
 from .webhooks import sign_webhook_payload, verify_webhook_signature
 
 _TERMINAL_STATUSES = frozenset({"completed", "failed", "cancelled", "published", "stale"})
@@ -33,6 +47,9 @@ class TraceSourceSchedulingClient:
         self.tokens = TokensApi(self._http)
         self.webhooks = WebhooksApi(self._http)
         self.rosters = RostersApi(self._http)
+        self.jobs = JobsApi(self._http)
+        self.machines = MachinesApi(self._http)
+        self.setup = SetupApi(self._http)
         self.staff = StaffApi(self._http)
         self.lab = SchedulingLabApi(self._http)
 
@@ -193,6 +210,144 @@ class RostersApi:
             idempotent=True,
             idempotency_key=idempotency_key,
         )
+
+
+class JobsApi:
+    """Mode 2 — Work Orders / Maintenance / Field Jobs Scheduling API (`/api/v1/scheduling/jobs/*`)."""
+
+    from_csv = staticmethod(jobs_from_csv)
+
+    def __init__(self, http: HttpTransport) -> None:
+        self._http = http
+
+    def create_plan(
+        self,
+        plan_input: JobPlanInput | Mapping[str, Any],
+        *,
+        idempotency_key: str | None = None,
+        customer_id: str | None = None,
+    ) -> JobPlanResult:
+        raw = self._http.request(
+            "POST",
+            "/api/v1/scheduling/jobs/plans",
+            query={"customerId": customer_id} if customer_id else None,
+            body=_serialize_payload(plan_input),
+            idempotent=True,
+            idempotency_key=idempotency_key,
+        )
+        return JobPlanResult.model_validate(raw or {})
+
+    def run_experiment(
+        self,
+        experiment_input: JobExperimentInput | Mapping[str, Any],
+        *,
+        idempotency_key: str | None = None,
+        customer_id: str | None = None,
+    ) -> JobExperimentResult:
+        raw = self._http.request(
+            "POST",
+            "/api/v1/scheduling/jobs/experiments",
+            query={"customerId": customer_id} if customer_id else None,
+            body=_serialize_payload(experiment_input),
+            idempotent=True,
+            idempotency_key=idempotency_key,
+        )
+        return JobExperimentResult.model_validate(raw or {})
+
+
+class MachinesApi:
+    """Mode 3 — Machines / Production Lines / Job-Shop Scheduling API (`/api/v1/scheduling/machines/*`)."""
+
+    from_csv = staticmethod(machines_from_csv)
+
+    def __init__(self, http: HttpTransport) -> None:
+        self._http = http
+
+    def create_plan(
+        self,
+        plan_input: MachinePlanInput | Mapping[str, Any],
+        *,
+        idempotency_key: str | None = None,
+        customer_id: str | None = None,
+    ) -> MachinePlanResult:
+        raw = self._http.request(
+            "POST",
+            "/api/v1/scheduling/machines/plans",
+            query={"customerId": customer_id} if customer_id else None,
+            body=_serialize_payload(plan_input),
+            idempotent=True,
+            idempotency_key=idempotency_key,
+        )
+        return MachinePlanResult.model_validate(raw or {})
+
+    def check(
+        self,
+        plan_input: MachinePlanInput | Mapping[str, Any],
+        *,
+        customer_id: str | None = None,
+    ) -> MachineCheckResult:
+        raw = self._http.request(
+            "POST",
+            "/api/v1/scheduling/machines/checks",
+            query={"customerId": customer_id} if customer_id else None,
+            body=_serialize_payload(plan_input),
+        )
+        return MachineCheckResult.model_validate(raw or {})
+
+    def run_experiment(
+        self,
+        experiment_input: MachineExperimentInput | Mapping[str, Any],
+        *,
+        idempotency_key: str | None = None,
+        customer_id: str | None = None,
+    ) -> MachineExperimentResult:
+        raw = self._http.request(
+            "POST",
+            "/api/v1/scheduling/machines/experiments",
+            query={"customerId": customer_id} if customer_id else None,
+            body=_serialize_payload(experiment_input),
+            idempotent=True,
+            idempotency_key=idempotency_key,
+        )
+        return MachineExperimentResult.model_validate(raw or {})
+
+
+class SetupApi:
+    """Jev-First 0-Credit Setup Suggester & Integration Kit API (`/api/v1/scheduling/setup/*`)."""
+
+    def __init__(self, http: HttpTransport) -> None:
+        self._http = http
+
+    def suggest(
+        self,
+        setup_input: SuggestSetupInput | Mapping[str, Any] | None = None,
+        *,
+        description: str | None = None,
+        sample_headers: list[str] | None = None,
+        app_module_names: list[str] | None = None,
+        target_language: str | None = None,
+        time_zone: str | None = None,
+        customer_id: str | None = None,
+    ) -> SuggestSetupResult:
+        if setup_input is not None:
+            body = _serialize_payload(setup_input)
+        else:
+            model = SuggestSetupInput(
+                description=description,
+                sample_headers=sample_headers,
+                app_module_names=app_module_names,
+                target_language=target_language,  # type: ignore[arg-type]
+                time_zone=time_zone,
+            )
+            body = model.to_api_dict()
+
+        raw = self._http.request(
+            "POST",
+            "/api/v1/scheduling/setup/suggest",
+            query={"customerId": customer_id} if customer_id else None,
+            body=body,
+        )
+        return SuggestSetupResult.model_validate(raw or {})
 
 
 class StaffApi:
@@ -417,6 +572,14 @@ class SchedulingLabApi:
             f"/api/v1/workspaces/{_q(workspace_id)}/scheduling/experiments/{_q(experiment_id)}/scenarios/{_q(scenario_id)}/promote",
             body=dict(payload or {}),
         )
+
+
+def _serialize_payload(payload: TraceSourceModel | Mapping[str, Any]) -> dict[str, Any]:
+    if isinstance(payload, TraceSourceModel):
+        return payload.to_api_dict()
+    if hasattr(payload, "model_dump"):
+        return payload.model_dump(by_alias=True, exclude_none=True)  # type: ignore[union-attr]
+    return dict(payload)
 
 
 def _q(value: str) -> str:

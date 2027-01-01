@@ -14,6 +14,15 @@ import type {
   EndUserToken,
   ExperimentView,
   ImportDatasetInput,
+  JobExperimentInput,
+  JobExperimentResult,
+  JobPlanInput,
+  JobPlanResult,
+  MachineCheckResult,
+  MachineExperimentInput,
+  MachineExperimentResult,
+  MachinePlanInput,
+  MachinePlanResult,
   OffsetPage,
   PollOptions,
   PromoteScenarioInput,
@@ -24,6 +33,8 @@ import type {
   Roster,
   RosterInput,
   StartExperimentInput,
+  SuggestSetupInput,
+  SuggestSetupResult,
   TranslateWhatIfInput,
   TranslateWhatIfResult,
   Webhook,
@@ -38,6 +49,9 @@ export class TraceSourceSchedulingClient {
   public readonly tokens: TokensApi;
   public readonly webhooks: WebhooksApi;
   public readonly rosters: RostersApi;
+  public readonly jobs: JobsApi;
+  public readonly machines: MachinesApi;
+  public readonly setup: SetupApi;
   public readonly staff: StaffApi;
   public readonly lab: SchedulingLabApi;
 
@@ -47,6 +61,9 @@ export class TraceSourceSchedulingClient {
     this.tokens = new TokensApi(this.http);
     this.webhooks = new WebhooksApi(this.http);
     this.rosters = new RostersApi(this.http);
+    this.jobs = new JobsApi(this.http);
+    this.machines = new MachinesApi(this.http);
+    this.setup = new SetupApi(this.http);
     this.staff = new StaffApi(this.http);
     this.lab = new SchedulingLabApi(this.http);
   }
@@ -221,6 +238,106 @@ export class RostersApi {
       idempotent: true,
       options,
     });
+  }
+}
+
+/** Mode 2 — Work Orders / Maintenance / Field Jobs Scheduling API (`/api/v1/scheduling/jobs/*`). */
+export class JobsApi {
+  constructor(private readonly http: HttpTransport) {}
+
+  createPlan(input: JobPlanInput, options?: RequestOptions): Promise<JobPlanResult> {
+    return this.http.request({
+      method: "POST",
+      path: "/api/v1/scheduling/jobs/plans",
+      query: options?.customerId ? { customerId: options.customerId } : undefined,
+      body: input,
+      idempotent: true,
+      options,
+    });
+  }
+
+  runExperiment(input: JobExperimentInput, options?: RequestOptions): Promise<JobExperimentResult> {
+    return this.http.request({
+      method: "POST",
+      path: "/api/v1/scheduling/jobs/experiments",
+      query: options?.customerId ? { customerId: options.customerId } : undefined,
+      body: input,
+      idempotent: true,
+      options,
+    });
+  }
+}
+
+/** Mode 3 — Machines / Production Lines / Job-Shop Multi-Resource Scheduling API (`/api/v1/scheduling/machines/*`). */
+export class MachinesApi {
+  constructor(private readonly http: HttpTransport) {}
+
+  createPlan(input: MachinePlanInput, options?: RequestOptions): Promise<MachinePlanResult> {
+    return this.http.request({
+      method: "POST",
+      path: "/api/v1/scheduling/machines/plans",
+      query: options?.customerId ? { customerId: options.customerId } : undefined,
+      body: input,
+      idempotent: true,
+      options,
+    });
+  }
+
+  check(input: MachinePlanInput, options?: RequestOptions): Promise<MachineCheckResult> {
+    return this.http.request({
+      method: "POST",
+      path: "/api/v1/scheduling/machines/checks",
+      query: options?.customerId ? { customerId: options.customerId } : undefined,
+      body: input,
+      options,
+    });
+  }
+
+  runExperiment(input: MachineExperimentInput, options?: RequestOptions): Promise<MachineExperimentResult> {
+    return this.http.request({
+      method: "POST",
+      path: "/api/v1/scheduling/machines/experiments",
+      query: options?.customerId ? { customerId: options.customerId } : undefined,
+      body: input,
+      idempotent: true,
+      options,
+    });
+  }
+}
+
+/** Jev-First 0-Credit Setup Suggester & Integration Kit API (`/api/v1/scheduling/setup/*`). */
+export class SetupApi {
+  constructor(private readonly http: HttpTransport) {}
+
+  async suggest(input: SuggestSetupInput, options?: RequestOptions): Promise<SuggestSetupResult> {
+    const res = await this.http.request<SuggestSetupResult>({
+      method: "POST",
+      path: "/api/v1/scheduling/setup/suggest",
+      query: options?.customerId ? { customerId: options.customerId } : undefined,
+      body: input,
+      options,
+    });
+    if (res?.integrationKit) {
+      const kit = res.integrationKit;
+      const lang = (kit.language ?? kit.primaryLanguage ?? input.targetLanguage ?? "typescript").toLowerCase();
+      kit.language ??= lang;
+      kit.primaryLanguage ??= lang;
+      if (!kit.installCommand && kit.installCommands) {
+        kit.installCommand = kit.installCommands[lang] ?? Object.values(kit.installCommands)[0];
+      }
+      if (!kit.codeSnippet) {
+        const byLang: Record<string, string | undefined> = {
+          typescript: kit.typescript,
+          python: kit.python,
+          curl: kit.curl,
+          csharp: kit.csharp,
+        };
+        kit.codeSnippet = byLang[lang] ?? kit.typescript ?? kit.python ?? kit.curl ?? kit.csharp;
+      }
+      kit.webhookSnippet ??= kit.webhookVerifier;
+      kit.mcpConfigSnippet ??= kit.mcpConfig;
+    }
+    return res;
   }
 }
 
