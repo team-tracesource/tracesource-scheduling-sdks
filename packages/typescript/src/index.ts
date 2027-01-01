@@ -4,6 +4,9 @@ export {
   TokensApi,
   WebhooksApi,
   RostersApi,
+  JobsApi,
+  MachinesApi,
+  SetupApi,
   StaffApi,
   SchedulingLabApi,
 } from "./client.js";
